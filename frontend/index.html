@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CampusConnect</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 class="brand">CampusConnect</h1>
+    <div id="headerApp" class="header-app" hidden>
+      <input id="search" type="search" placeholder="Search the board: calculator, cycle, wallet…" aria-label="Search items">
+      <button id="openPost" class="btn primary">Post a notice</button>
+      <div class="who">
+        <span id="whoName"></span>
+        <span id="whoRole" class="role-badge" hidden>Admin</span>
+        <button id="myClaims" class="btn ghost">My claims</button>
+          <button id="myPurchaseRequests" class="btn ghost">My purchases</button>
+          <button id="myOffers" class="btn ghost">Offers received</button>
+        <button id="logout" class="btn ghost">Log out</button>
+        <button id="logoutAll" class="btn ghost" title="Sign out on every device">Log out all</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Shown when nobody is logged in -->
+  <main id="authView" class="auth" hidden>
+    <section class="auth-card" aria-labelledby="authTitle">
+      <h2 id="authTitle">Welcome to the campus board</h2>
+      <p class="auth-lead">Log in to see notices, post your own, and mark them as sold, returned or claimed.</p>
+      <div class="auth-tabs" role="group" aria-label="Choose">
+        <button type="button" class="chip active" data-auth="login" aria-pressed="true">Log in</button>
+        <button type="button" class="chip" data-auth="register" aria-pressed="false">Create account</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <label>College email <input name="email" type="email" required autocomplete="username" maxlength="100"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
+        <button type="submit" class="btn primary">Log in</button>
+      </form>
+      <p class="auth-meta"><button type="button" id="forgotLink" class="linkish">Forgot password?</button></p>
+
+      <form id="registerForm" class="auth-form" hidden>
+        <label>Your name <input name="name" required autocomplete="name" maxlength="40"></label>
+        <label>College email <input name="email" type="email" required autocomplete="username" maxlength="100"></label>
+        <label>Password <small>(at least 8 characters)</small>
+          <input name="password" type="password" required autocomplete="new-password" minlength="8" maxlength="128">
+        </label>
+        <button type="submit" class="btn primary">Create account</button>
+      </form>
+
+      <p id="authError" class="error" role="alert"></p>
+      <p id="authNotice" class="notice" role="status"></p>
+    </section>
+  </main>
+
+  <!-- Shown when the server cannot be reached -->
+  <main id="downView" class="auth" hidden>
+    <section class="auth-card" aria-labelledby="downTitle">
+      <h2 id="downTitle">The board is offline</h2>
+      <p class="auth-lead">This page can't reach the CampusConnect server. Start it with <code>./campusconnect</code> in the backend folder, then open <strong>http://localhost:8080</strong> (not the index.html file).</p>
+      <button type="button" id="retry" class="btn primary">Try again</button>
+    </section>
+  </main>
+
+  <!-- Shown when logged in -->
+  <div id="appView" hidden>
+    <p id="verifyBanner" class="verify-banner" hidden>
+      Your email is not verified yet, so posting is locked. Check your inbox, or
+      <button type="button" id="resendVerify" class="linkish">resend the link</button>.
+    </p>
+    <nav class="filters" aria-label="Filter notices">
+      <button class="chip active" data-type="">Everything</button>
+      <button class="chip" data-type="sell">For sale</button>
+      <button class="chip" data-type="lend">To borrow</button>
+      <button class="chip" data-type="lost">Lost</button>
+      <button class="chip" data-type="found">Found</button>
+      <label class="sort">Sort
+        <select id="sort">
+          <option value="new">Newest first</option>
+          <option value="cheap">Price: low to high</option>
+          <option value="dear">Price: high to low</option>
+        </select>
+      </label>
+    </nav>
+
+    <p id="status" class="status" role="status"></p>
+    <main id="board" class="board"></main>
+    <button type="button" id="loadMore" class="btn" hidden>Load more notices</button>
+  </div>
+
+  <dialog id="postDialog">
+    <form id="postForm" method="dialog">
+      <h2>Post a notice</h2>
+      <label>What is it for?
+        <select name="type" required>
+          <option value="sell">Selling an item</option>
+          <option value="lend">Lending an item</option>
+          <option value="lost">I lost something</option>
+          <option value="found">I found something</option>
+        </select>
+      </label>
+      <label>Title <input name="title" required maxlength="60" placeholder="e.g. Drafting board A2"></label>
+      <label>Details <textarea name="description" rows="3" maxlength="200" placeholder="Condition, return date, what to ask for…"></textarea></label>
+      <div class="row">
+        <label>Category
+          <select name="category">
+            <option>Books</option><option>Electronics</option><option>Stationery</option>
+            <option>Clothing</option><option>Cycle</option><option>ID or wallet</option><option>Other</option>
+          </select>
+        </label>
+        <label id="priceField">Price (₹) <input name="price" type="number" min="0" max="1000000" value="0"></label>
+      </div>
+      <label>Where on campus <input name="location" maxlength="60" placeholder="Library, Hostel C, Canteen…"></label>
+      <div id="saleContactFields" hidden>
+        <label>Seller contact (shared only after accepting an offer)
+          <input name="saleContact" maxlength="100" placeholder="Phone or campus contact">
+        </label>
+      </div>
+      <div id="claimFields" hidden>
+        <label>Private detail only the real owner would know
+          <input name="proof" maxlength="120" placeholder="e.g. a cat sticker on the base">
+        </label>
+        <label>Contact to share after approval
+          <input name="contact" maxlength="100" placeholder="phone or hostel room">
+        </label>
+      </div>
+      <p class="hint">Posted as <strong id="postAs"></strong>. Don't include phone numbers or ID numbers.</p>
+      <p id="formError" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="cancelPost" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Pin to board</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="forgotDialog">
+    <form id="forgotForm">
+      <h2>Reset your password</h2>
+      <p class="auth-lead">Enter your college email and we will send a reset link.</p>
+      <label>College email <input name="email" type="email" required maxlength="100" autocomplete="username"></label>
+      <p id="forgotError" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="cancelForgot" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Send link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resetDialog">
+    <form id="resetForm">
+      <h2>Choose a new password</h2>
+      <label>New password <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label>Confirm password <input name="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <p id="resetError" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="cancelReset" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Change password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="claimDialog">
+    <form id="claimForm">
+      <h2>Claim this notice</h2>
+      <p class="auth-lead" id="claimItemTitle"></p>
+      <label>Answer the private question
+        <textarea name="answer" rows="2" required maxlength="200" placeholder="The detail only the real owner would know"></textarea>
+      </label>
+      <label>Message to the poster
+        <textarea name="message" rows="2" maxlength="200" placeholder="Where and how you found it"></textarea>
+      </label>
+      <label>How can they reach you?
+        <input name="contact" required maxlength="100" placeholder="phone or hostel room">
+      </label>
+      <p id="claimError" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="cancelClaim" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Send claim</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="claimsDialog">
+    <div class="claims-panel">
+      <h2 id="claimsTitle">Claims</h2>
+      <div id="claimsList"></div>
+      <div class="actions">
+        <button type="button" id="closeClaims" class="btn">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="myClaimsDialog">
+    <div class="claims-panel">
+      <h2>My claims</h2>
+      <div id="myClaimsList"></div>
+      <div class="actions">
+        <button type="button" id="closeMyClaims" class="btn">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+
+  <dialog id="purchaseDialog">
+    <div class="claims-panel">
+      <h2 id="purchaseTitle">Make an offer</h2>
+      <form id="purchaseForm">
+        <label>Offer price (₹)
+          <input name="offeredPrice" type="number" min="0" max="1000000" step="0.01" required>
+        </label>
+        <label>Message (optional)
+          <textarea name="message" maxlength="200" rows="3"></textarea>
+        </label>
+        <label>Your contact (shared only if the seller accepts)
+          <input name="buyerContact" maxlength="100" required>
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn">Send offer</button>
+          <button type="button" id="closePurchase" class="btn">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="purchaseRequestsDialog">
+    <div class="claims-panel">
+      <h2>My purchases</h2>
+      <div id="purchaseRequestsList"></div>
+      <div class="actions">
+        <button type="button" id="closePurchaseRequests" class="btn">Close</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="offersDialog">
+    <div class="claims-panel">
+      <h2 id="offersTitle">Offers received</h2>
+      <div id="offersList"></div>
+      <div class="actions">
+        <button type="button" id="closeOffers" class="btn">Close</button>
+      </div>
+    </div>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
